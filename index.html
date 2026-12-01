@@ -1,0 +1,1552 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mạng Lưới Năng Lượng - Trình Điều Phối Tự Động Hóa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070b14;
+            --panel-bg: #0d1322;
+            --border-color: #1e293b;
+            --neon-cyan: #00f0ff;
+            --neon-amber: #f59e0b;
+            --neon-green: #10b981;
+            --neon-red: #ef4444;
+        }
+
+        body {
+            font-family: 'Chakra Petch', sans-serif;
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Hiệu ứng phát sáng Cyberpunk */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(0, 240, 255, 0.25);
+        }
+        .glow-green {
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.35);
+        }
+        .glow-red {
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.5);
+        }
+
+        /* Thanh cuộn tùy chỉnh */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #090d16;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #1e293b;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #334155;
+        }
+
+        /* Hiệu ứng khối lệnh đang kích hoạt */
+        @keyframes pulseBorder {
+            0%, 100% { border-color: #10b981; box-shadow: 0 0 12px rgba(16, 185, 129, 0.4); }
+            50% { border-color: #34d399; box-shadow: 0 0 20px rgba(52, 211, 153, 0.7); }
+        }
+        .rule-active {
+            animation: pulseBorder 1s infinite;
+            background-color: rgba(16, 185, 129, 0.12) !important;
+        }
+
+        /* Nút bấm game */
+        .btn-cyber {
+            transition: all 0.15s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        .btn-cyber:active {
+            transform: scale(0.97);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- HEADER / THANH TRẠNG THÁI TRÊN CÙNG -->
+    <header class="h-14 bg-[#0b101d] border-b border-slate-800 px-4 flex items-center justify-between shrink-0 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded bg-cyan-500/10 border border-cyan-400/50 flex items-center justify-center text-cyan-400">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-base md:text-lg font-bold tracking-wider text-cyan-400 uppercase leading-none">Mạng Lưới Năng Lượng</h1>
+                <p class="text-[11px] text-slate-400 font-mono-tech">HỆ THỐNG ĐIỀU PHỐI TỰ ĐỘNG v2.4</p>
+            </div>
+        </div>
+
+        <!-- Bộ chọn màn chơi -->
+        <div class="flex items-center gap-1.5 bg-slate-900/90 p-1 rounded-lg border border-slate-800" id="level-selector">
+            <!-- Render bằng JS -->
+        </div>
+
+        <!-- Đồng hồ & Nút Hướng Dẫn -->
+        <div class="flex items-center gap-3">
+            <div class="flex items-center gap-2 bg-slate-900 border border-slate-700/80 px-3 py-1 rounded-lg">
+                <span class="text-xs text-slate-400 uppercase hidden sm:inline">Thời gian:</span>
+                <span id="timer-display" class="font-mono-tech text-lg font-bold text-amber-400">28.0s</span>
+            </div>
+
+            <button onclick="toggleHelpModal(true)" class="btn-cyber px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-semibold text-cyan-300 flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                </svg>
+                <span>Hướng dẫn</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MAIN WORKSPACE -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+
+        <!-- KHU VỰC BÊN TRÁI / TRUNG TÂM: BẢN ĐỒ LƯỚI (70%) -->
+        <section class="w-full lg:w-[68%] xl:w-[70%] h-[52%] lg:h-full relative flex flex-col bg-[#070b14] border-b lg:border-b-0 lg:border-r border-slate-800">
+
+            <!-- Thanh thông tin nhiệm vụ & Trạng thái Phase -->
+            <div class="absolute top-3 left-3 right-3 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+                <div class="bg-[#0d1424]/90 backdrop-blur border border-slate-700/80 px-3.5 py-2 rounded-lg pointer-events-auto max-w-md">
+                    <div class="flex items-center gap-2">
+                        <span id="phase-badge" class="px-2 py-0.5 text-[11px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase">
+                            Giai đoạn 1: Lập trình
+                        </span>
+                        <h2 id="level-title" class="text-sm font-bold text-white">Màn 1: Khởi động lưới điện</h2>
+                    </div>
+                    <p id="level-desc" class="text-xs text-slate-300 mt-1 leading-relaxed">
+                        Nối dây từ Nguồn phát qua Nút trung chuyển tới 2 Trạm tiêu thụ và cài đặt luật tự động để duy trì điện năng.
+                    </p>
+                </div>
+
+                <!-- Banner Cảnh báo sự cố động -->
+                <div id="hazard-banner" class="hidden bg-red-950/90 border border-red-500 text-red-200 px-3.5 py-2 rounded-lg shadow-lg flex items-center gap-2 animate-bounce">
+                    <svg class="w-5 h-5 text-red-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                    </svg>
+                    <span id="hazard-text" class="text-xs font-bold uppercase tracking-wide">CẢNH BÁO SỰ CỐ!</span>
+                </div>
+            </div>
+
+            <!-- Canvas Bản đồ lưới -->
+            <div id="canvas-container" class="flex-1 w-full h-full relative">
+                <canvas id="gridCanvas"></canvas>
+            </div>
+
+            <!-- Thanh công cụ & Chú thích dưới cùng của Canvas -->
+            <div class="bg-[#0b101d] border-t border-slate-800/90 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-4 text-slate-400">
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span> Nguồn phát</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400 inline-block"></span> Nút trung chuyển</span>
+                    <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Trạm tiêu thụ</span>
+                </div>
+                <div class="text-slate-400 hidden sm:block">
+                    <span class="text-cyan-400 font-semibold">Mẹo:</span> Kéo từ nút này sang nút khác để nối dây • Click vào van trên dây để Đóng/Mở mặc định • Nhấn <kbd class="px-1.5 py-0.5 bg-slate-800 border border-slate-600 rounded text-slate-200 font-mono-tech">Space</kbd> để Chạy/Dừng
+                </div>
+            </div>
+        </section>
+
+        <!-- KHU VỰC BÊN PHẢI: BẢNG ĐIỀU KHIỂN LẬP TRÌNH (30%) -->
+        <aside class="w-full lg:w-[32%] xl:w-[30%] h-[48%] lg:h-full bg-[#0d1322] flex flex-col">
+
+            <!-- Header Bảng Lập Trình -->
+            <div class="p-3 border-b border-slate-800 flex items-center justify-between bg-[#101729]">
+                <div>
+                    <h3 class="text-sm font-bold text-cyan-400 uppercase tracking-wide flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/>
+                        </svg>
+                        Bộ Lập Trình Điều Kiện
+                    </h3>
+                    <p class="text-[11px] text-slate-400">Tự động hóa đóng/mở van theo thời gian thực</p>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs font-mono-tech px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-300">
+                        Khối lệnh: <strong id="rule-count" class="text-cyan-400">0</strong>/<span id="rule-max">4</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Khối lệnh mẫu kéo thả / Thêm nhanh -->
+            <div id="rule-palette" class="p-2.5 bg-slate-900/60 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div draggable="true" id="template-rule-block"
+                     class="flex-1 cursor-grab active:cursor-grabbing bg-gradient-to-r from-cyan-950/80 to-slate-900 hover:from-cyan-900/70 border border-dashed border-cyan-500/60 rounded-lg px-3 py-2 flex items-center justify-between transition">
+                    <div class="flex items-center gap-2">
+                        <span class="text-cyan-400 font-mono-tech font-bold text-xs">[+ NẾU ... THÌ ...]</span>
+                        <span class="text-[11px] text-slate-300 hidden sm:inline">Kéo thả vào dưới</span>
+                    </div>
+                    <button onclick="addRule()" id="btn-add-rule" class="px-2 py-0.5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs rounded">
+                        + Thêm
+                    </button>
+                </div>
+                <button onclick="resetCurrentLevel()" id="btn-reset-grid" title="Đặt lại lưới & mã" class="px-2.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-xs text-slate-300">
+                    Đặt lại
+                </button>
+            </div>
+
+            <!-- Danh sách các khối lệnh đã lập trình -->
+            <div id="rules-container" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+                <!-- Các khối lệnh NẾU ... THÌ ... được render tại đây -->
+            </div>
+
+            <!-- Khu vực Nút Chạy Mô Phỏng (RUN / STOP) -->
+            <div class="p-3 bg-[#0a0f1c] border-t border-slate-800">
+                <button id="btn-run-sim" onclick="toggleSimulation()"
+                        class="btn-cyber w-full py-3 px-4 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg glow-green">
+                    <svg id="run-icon" class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>
+                    </svg>
+                    <span id="run-text">CHẠY MÔ PHỎNG (SPACE)</span>
+                </button>
+            </div>
+        </aside>
+    </main>
+
+    <!-- MODAL KẾT QUẢ THẮNG / THUA -->
+    <div id="result-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div id="result-card" class="bg-[#0e1526] border-2 border-cyan-500 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center transform transition-all">
+            <div id="result-icon" class="w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/50">
+                <!-- Icon render động -->
+            </div>
+            <h2 id="result-title" class="text-2xl font-bold uppercase tracking-wide text-white mb-2">HOÀN THÀNH NHIỆM VỤ!</h2>
+            <p id="result-message" class="text-sm text-slate-300 mb-6 leading-relaxed">
+                Hệ thống lưới điện hoạt động ổn định trong suốt thời gian thử thách.
+            </p>
+            <div class="flex items-center justify-center gap-3">
+                <button onclick="closeResultModal()" class="btn-cyber flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-semibold text-sm">
+                    Sửa Thuật Toán
+                </button>
+                <button id="btn-next-level" onclick="nextLevel()" class="btn-cyber flex-1 py-2.5 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm">
+                    Màn Tiếp Theo →
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL HƯỚNG DẪN CÁCH CHƠI -->
+    <div id="help-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-[#0e1526] border border-cyan-500/50 rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+                <h2 class="text-xl font-bold text-cyan-400 uppercase flex items-center gap-2">
+                    <span>⚡ Cách Chơi Nhanh (Vào Game Là Chạy!)</span>
+                </h2>
+                <button onclick="toggleHelpModal(false)" class="text-slate-400 hover:text-white p-1">✕</button>
+            </div>
+
+            <div class="space-y-3.5 text-sm text-slate-300 leading-relaxed">
+                <div class="bg-cyan-950/35 p-3.5 rounded-xl border border-cyan-500/40">
+                    <h3 class="font-bold text-cyan-300 mb-1.5">Bước 1: Nối dây & Bật/Tắt van trên bản đồ</h3>
+                    <ul class="list-disc list-inside space-y-1 text-slate-200">
+                        <li><strong>Kéo chuột trái</strong> từ <strong>Nguồn phát</strong> hoặc <strong>Nút trung chuyển</strong> thả sang nút đích để nối dây.</li>
+                        <li><strong>Click trực tiếp vào chữ ON / OFF</strong> giữa dây để đổi trạng thái van mặc định.</li>
+                        <li><strong>Chuột phải</strong> vào dây phụ để xóa nếu cần.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800">
+                    <h3 class="font-bold text-emerald-400 mb-1.5">Bước 2: Cài luật tự động (NẾU ... THÌ ...)</h3>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li>Nhấn <strong>+ Thêm</strong> (hoặc kéo khối mẫu) để tạo quy tắc đóng/mở van khi % pin trạm hoặc % tải dây vượt/dưới ngưỡng.</li>
+                        <li>Lệnh kiểm tra từ trên xuống dưới; <strong>kéo ⋮⋮</strong> để đổi thứ tự ưu tiên.</li>
+                        <li><strong>Công thức an toàn:</strong> Tạo 1 lệnh <em>NGẮT DÂY</em> khi tải dây <code class="text-amber-300">&gt; 85%</code> và 1 lệnh <em>MỞ VAN</em> khi pin trạm <code class="text-emerald-300">&lt; 35%</code>.</li>
+                    </ul>
+                </div>
+
+                <div class="bg-slate-900/80 p-3.5 rounded-xl border border-slate-800">
+                    <h3 class="font-bold text-amber-400 mb-1.5">Bước 3: Bấm Chạy & Giữ lưới sống đến hết giờ</h3>
+                    <ul class="list-disc list-inside space-y-1 text-slate-300">
+                        <li>Bấm <strong>CHẠY MÔ PHỎNG</strong> hoặc nhấn <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600 text-xs font-mono-tech">Space</kbd> để bắt đầu đếm ngược.</li>
+                        <li><strong>Thắng:</strong> Giữ mọi trạm <strong>&gt; 0%</strong> và không cháy dây tới khi hết giờ.</li>
+                        <li><strong>Thua:</strong> Trạm tụt về <strong>0%</strong> hoặc dây tải <strong>&gt; 100%</strong> quá <strong>1.5s</strong> → bấm <em>Dừng & Sửa lệnh</em> để chỉnh lại.</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="mt-5 flex items-center justify-end gap-3">
+                <button onclick="toggleHelpModal(false)" class="btn-cyber w-full sm:w-auto px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm">
+                    ▶ Vào Game Ngay
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * HỆ THỐNG MÔ PHỎNG MẠNG LƯỚI NĂNG LƯỢNG (POWER GRID AUTOMATION)
+         * ============================================================================
+         */
+
+        // Dữ liệu 3 màn chơi với độ khó tăng tiến
+        const LEVELS = [
+            {
+                id: 1,
+                name: "Màn 1: Khởi động lưới điện",
+                duration: 28,
+                maxRules: 4,
+                description: "Nối dây từ Nguồn G1 tới Nút R1, sau đó nối R1 tới Trạm A và Trạm B. Cài luật tự động điều tiết van để không dây nào quá tải!",
+                nodes: [
+                    { id: "G1", label: "Nguồn G1", type: "generator", gx: 2, gy: 4, output: 90, baseOutput: 90 },
+                    { id: "R1", label: "Nút R1", type: "relay", gx: 5, gy: 4 },
+                    { id: "A", label: "Trạm A", type: "consumer", gx: 9, gy: 2, energy: 65, drain: 7.5, baseDrain: 7.5 },
+                    { id: "B", label: "Trạm B", type: "consumer", gx: 9, gy: 6, energy: 55, drain: 8.5, baseDrain: 8.5 }
+                ],
+                initialEdges: [
+                    { id: "L1", from: "G1", to: "R1", capacity: 100, isOpen: true, locked: true },
+                    { id: "L2", from: "R1", to: "A", capacity: 55, isOpen: true, locked: false }
+                ],
+                suggestedEdgeCapacity: 55,
+                defaultRules: [
+                    { id: "rule_init_1", target: "A", operator: ">", threshold: 80, action: "CLOSE", edgeId: "L2" },
+                    { id: "rule_init_2", target: "A", operator: "<", threshold: 40, action: "OPEN", edgeId: "L2" }
+                ],
+                hazards: []
+            },
+            {
+                id: 2,
+                name: "Màn 2: Cân bằng tải & Rò rỉ",
+                duration: 35,
+                maxRules: 5,
+                description: "Nguồn G1 công suất lớn (130MW) nhưng dây dẫn chịu tải thấp (65MW). Đề phòng sự cố Rò rỉ điện làm tăng tải đường truyền!",
+                nodes: [
+                    { id: "G1", label: "Nguồn G1", type: "generator", gx: 2, gy: 4, output: 130, baseOutput: 130 },
+                    { id: "R1", label: "Nút R1", type: "relay", gx: 5, gy: 2 },
+                    { id: "R2", label: "Nút R2", type: "relay", gx: 5, gy: 6 },
+                    { id: "A", label: "Trạm A", type: "consumer", gx: 9, gy: 2, energy: 50, drain: 10, baseDrain: 10 },
+                    { id: "B", label: "Trạm B", type: "consumer", gx: 9, gy: 6, energy: 70, drain: 9, baseDrain: 9 }
+                ],
+                initialEdges: [
+                    { id: "L1", from: "G1", to: "R1", capacity: 75, isOpen: true, locked: false },
+                    { id: "L2", from: "G1", to: "R2", capacity: 75, isOpen: false, locked: false },
+                    { id: "L3", from: "R1", to: "A", capacity: 65, isOpen: true, locked: false }
+                ],
+                suggestedEdgeCapacity: 65,
+                defaultRules: [
+                    { id: "rule_2_1", target: "L1", operator: ">", threshold: 85, action: "CLOSE", edgeId: "L1" },
+                    { id: "rule_2_2", target: "A", operator: "<", threshold: 35, action: "OPEN", edgeId: "L1" }
+                ],
+                hazards: [
+                    { time: 10, type: "LEAK", duration: 9, message: "RÒ RỈ ĐIỆN TRÊN DÂY DẪN! Thất thoát 40% & tăng nhiệt tải!" },
+                    { time: 23, type: "LEAK", duration: 8, message: "RÒ RỈ ĐIỆN TÁI PHÁT! Kiểm soát ngưỡng tải dây!" }
+                ]
+            },
+            {
+                id: 3,
+                name: "Màn 3: Mạng lưới lõi & Quá tải đột biến",
+                duration: 42,
+                maxRules: 6,
+                description: "2 Nguồn phát, 3 Trạm tiêu thụ và giới hạn 6 khối lệnh. Sự cố Tăng tải đột ngột (Surge) sẽ đẩy dòng điện vượt ngưỡng an toàn!",
+                nodes: [
+                    { id: "G1", label: "Nguồn G1", type: "generator", gx: 1.5, gy: 2.5, output: 110, baseOutput: 110 },
+                    { id: "G2", label: "Nguồn G2", type: "generator", gx: 1.5, gy: 5.5, output: 110, baseOutput: 110 },
+                    { id: "R1", label: "Nút R1", type: "relay", gx: 5, gy: 2.5 },
+                    { id: "R2", label: "Nút R2", type: "relay", gx: 5, gy: 5.5 },
+                    { id: "A", label: "Trạm A", type: "consumer", gx: 9.5, gy: 1.5, energy: 60, drain: 9, baseDrain: 9 },
+                    { id: "B", label: "Trạm B", type: "consumer", gx: 9.5, gy: 4, energy: 45, drain: 11, baseDrain: 11 },
+                    { id: "C", label: "Trạm C", type: "consumer", gx: 9.5, gy: 6.5, energy: 65, drain: 8.5, baseDrain: 8.5 }
+                ],
+                initialEdges: [
+                    { id: "L1", from: "G1", to: "R1", capacity: 80, isOpen: true, locked: false },
+                    { id: "L2", from: "G2", to: "R2", capacity: 80, isOpen: true, locked: false },
+                    { id: "L3", from: "R1", to: "A", capacity: 65, isOpen: true, locked: false },
+                    { id: "L4", from: "R2", to: "C", capacity: 65, isOpen: true, locked: false }
+                ],
+                suggestedEdgeCapacity: 65,
+                defaultRules: [
+                    { id: "rule_3_1", target: "L1", operator: ">", threshold: 85, action: "CLOSE", edgeId: "L1" },
+                    { id: "rule_3_2", target: "L2", operator: ">", threshold: 85, action: "CLOSE", edgeId: "L2" }
+                ],
+                hazards: [
+                    { time: 8, type: "SURGE", duration: 7, message: "TĂNG TẢI ĐỘT NGỘT (SURGE)! Nguồn phát tăng +55% công suất!" },
+                    { time: 19, type: "LEAK", duration: 8, message: "RÒ RỈ ĐIỆN HỆ THỐNG! Đường truyền chịu áp lực nhiệt cao!" },
+                    { time: 30, type: "SURGE", duration: 8, message: "XUNG ĐIỆN CỰC ĐẠI! Ngắt các dây >85% tải ngay!" }
+                ]
+            }
+        ];
+
+        // Trạng thái toàn cục của trò chơi
+        let state = {
+            currentLevelIndex: 0,
+            completedLevels: new Set(),
+            isRunning: false,
+            timeLeft: 28,
+            elapsedTime: 0,
+            nodes: [],
+            edges: [],
+            rules: [],
+            particles: [],
+            activeHazard: null,
+            failedTargetId: null,
+            dragWire: null,
+            hoveredEdge: null,
+            hoveredNode: null,
+            draggedRuleIndex: null
+        };
+
+        // Tham chiếu Canvas & Context
+        const canvas = document.getElementById('gridCanvas');
+        const ctx = canvas.getContext('2d');
+        const GRID_COLS = 11;
+        const GRID_ROWS = 8;
+        let cellSize = 60;
+        let offsetX = 0;
+        let offsetY = 0;
+        let lastFrameTime = 0;
+
+        /**
+         * Khởi tạo ứng dụng khi tải trang
+         */
+        window.onload = function () {
+            setupDragAndDropPalette();
+            renderLevelSelector();
+            loadLevel(0);
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+            setupCanvasEvents();
+            setupKeyboardShortcuts();
+            toggleHelpModal(true);
+            requestAnimationFrame(gameLoop);
+        };
+
+        /**
+         * Điều chỉnh kích thước Canvas theo khung chứa
+         */
+        function resizeCanvas() {
+            const container = document.getElementById('canvas-container');
+            const dpr = window.devicePixelRatio || 1;
+            const rect = container.getBoundingClientRect();
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            const padX = 40;
+            const padY = 65;
+            const availW = rect.width - padX * 2;
+            const availH = rect.height - padY * 1.6;
+            cellSize = Math.max(36, Math.min(availW / (GRID_COLS - 1), availH / (GRID_ROWS - 1)));
+            offsetX = (rect.width - cellSize * (GRID_COLS - 1)) / 2;
+            offsetY = (rect.height - cellSize * (GRID_ROWS - 1)) / 2 + 15;
+        }
+
+        /**
+         * Chuyển đổi tọa độ lưới sang tọa độ pixel trên Canvas
+         */
+        function gridToPixel(gx, gy) {
+            return {
+                x: offsetX + gx * cellSize,
+                y: offsetY + gy * cellSize
+            };
+        }
+
+        /**
+         * Tải dữ liệu màn chơi
+         */
+        function loadLevel(index) {
+            state.currentLevelIndex = index;
+            state.isRunning = false;
+            state.failedTargetId = null;
+            state.activeHazard = null;
+            state.particles = [];
+
+            const lvl = LEVELS[index];
+            state.timeLeft = lvl.duration;
+            state.elapsedTime = 0;
+
+            state.nodes = JSON.parse(JSON.stringify(lvl.nodes)).map(n => ({
+                ...n,
+                incomingPower: 0
+            }));
+
+            state.edges = JSON.parse(JSON.stringify(lvl.initialEdges)).map(e => ({
+                ...e,
+                currentLoad: 0,
+                loadPercent: 0,
+                overloadTimer: 0,
+                isLeaking: false
+            }));
+
+            state.rules = JSON.parse(JSON.stringify(lvl.defaultRules)).map(r => ({
+                ...r,
+                isTriggered: false
+            }));
+
+            document.getElementById('level-title').textContent = lvl.name;
+            document.getElementById('level-desc').textContent = lvl.description;
+            document.getElementById('rule-max').textContent = lvl.maxRules;
+            updateTimerUI();
+            updatePhaseUI();
+            hideHazardBanner();
+            renderLevelSelector();
+            renderRules();
+        }
+
+        function resetCurrentLevel() {
+            if (state.isRunning) return;
+            loadLevel(state.currentLevelIndex);
+        }
+
+        function nextLevel() {
+            closeResultModal();
+            const nextIdx = (state.currentLevelIndex + 1) % LEVELS.length;
+            loadLevel(nextIdx);
+        }
+
+        /**
+         * Render thanh chọn màn chơi
+         */
+        function renderLevelSelector() {
+            const container = document.getElementById('level-selector');
+            container.innerHTML = LEVELS.map((lvl, idx) => {
+                const isActive = idx === state.currentLevelIndex;
+                const isDone = state.completedLevels.has(idx);
+                return `
+                    <button onclick="switchLevel(${idx})"
+                        class="px-2.5 py-1 rounded text-xs font-bold transition flex items-center gap-1
+                        ${isActive ? 'bg-cyan-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'}">
+                        <span>Màn ${lvl.id}</span>
+                        ${isDone ? '<span class="text-emerald-400 font-extrabold">✓</span>' : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function switchLevel(idx) {
+            if (state.isRunning) {
+                stopSimulation(false);
+            }
+            loadLevel(idx);
+        }
+
+        /**
+         * Chuyển đổi giữa Giai đoạn Chuẩn bị (Setup) và Chạy Mô phỏng (Simulation)
+         */
+        function toggleSimulation() {
+            if (state.isRunning) {
+                stopSimulation(true);
+            } else {
+                startSimulation();
+            }
+        }
+
+        function startSimulation() {
+            const lvl = LEVELS[state.currentLevelIndex];
+            state.timeLeft = lvl.duration;
+            state.elapsedTime = 0;
+            state.failedTargetId = null;
+            state.activeHazard = null;
+            state.particles = [];
+
+            state.nodes.forEach((n, idx) => {
+                const orig = lvl.nodes[idx];
+                if (orig.energy !== undefined) n.energy = orig.energy;
+                if (orig.baseOutput !== undefined) n.output = orig.baseOutput;
+                if (orig.baseDrain !== undefined) n.drain = orig.baseDrain;
+                n.incomingPower = 0;
+            });
+
+            state.edges.forEach(e => {
+                e.currentLoad = 0;
+                e.loadPercent = 0;
+                e.overloadTimer = 0;
+                e.isLeaking = false;
+            });
+
+            state.isRunning = true;
+            updatePhaseUI();
+            renderRules();
+        }
+
+        function stopSimulation(resetValues = true) {
+            state.isRunning = false;
+            state.activeHazard = null;
+            hideHazardBanner();
+
+            if (resetValues) {
+                const lvl = LEVELS[state.currentLevelIndex];
+                state.timeLeft = lvl.duration;
+                state.nodes.forEach((n, idx) => {
+                    const orig = lvl.nodes[idx];
+                    if (orig.energy !== undefined) n.energy = orig.energy;
+                    if (orig.baseOutput !== undefined) n.output = orig.baseOutput;
+                    if (orig.baseDrain !== undefined) n.drain = orig.baseDrain;
+                    n.incomingPower = 0;
+                });
+                state.edges.forEach(e => {
+                    e.currentLoad = 0;
+                    e.loadPercent = 0;
+                    e.overloadTimer = 0;
+                    e.isLeaking = false;
+                });
+            }
+
+            state.rules.forEach(r => r.isTriggered = false);
+            updateTimerUI();
+            updatePhaseUI();
+            renderRules();
+        }
+
+        function updatePhaseUI() {
+            const badge = document.getElementById('phase-badge');
+            const btn = document.getElementById('btn-run-sim');
+            const runText = document.getElementById('run-text');
+            const runIcon = document.getElementById('run-icon');
+            const addBtn = document.getElementById('btn-add-rule');
+            const resetBtn = document.getElementById('btn-reset-grid');
+
+            if (state.isRunning) {
+                badge.textContent = "Giai đoạn 2: Đang Mô Phỏng";
+                badge.className = "px-2 py-0.5 text-[11px] font-bold rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 uppercase animate-pulse";
+
+                btn.className = "btn-cyber w-full py-3 px-4 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 shadow-lg";
+                runText.textContent = "DỪNG & SỬA LỆNH (SPACE)";
+                runIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd"/>`;
+
+                addBtn.disabled = true;
+                addBtn.classList.add('opacity-40', 'cursor-not-allowed');
+                resetBtn.disabled = true;
+                resetBtn.classList.add('opacity-40', 'cursor-not-allowed');
+            } else {
+                badge.textContent = "Giai đoạn 1: Lập trình";
+                badge.className = "px-2 py-0.5 text-[11px] font-bold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 uppercase";
+
+                btn.className = "btn-cyber w-full py-3 px-4 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg glow-green";
+                runText.textContent = "CHẠY MÔ PHỎNG (SPACE)";
+                runIcon.innerHTML = `<path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/>`;
+
+                addBtn.disabled = false;
+                addBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+                resetBtn.disabled = false;
+                resetBtn.classList.remove('opacity-40', 'cursor-not-allowed');
+            }
+        }
+
+        function updateTimerUI() {
+            const el = document.getElementById('timer-display');
+            el.textContent = Math.max(0, state.timeLeft).toFixed(1) + 's';
+            if (state.timeLeft <= 5 && state.isRunning) {
+                el.className = "font-mono-tech text-lg font-bold text-emerald-400 animate-pulse";
+            } else {
+                el.className = "font-mono-tech text-lg font-bold text-amber-400";
+            }
+        }
+
+        /**
+         * ============================================================================
+         * QUẢN LÝ KHỐI LỆNH LẬP TRÌNH (NẾU ... THÌ ...)
+         * ============================================================================
+         */
+        function setupDragAndDropPalette() {
+            const template = document.getElementById('template-rule-block');
+            const container = document.getElementById('rules-container');
+
+            template.addEventListener('dragstart', (e) => {
+                if (state.isRunning) {
+                    e.preventDefault();
+                    return;
+                }
+                e.dataTransfer.setData('text/plain', 'NEW_RULE');
+            });
+
+            container.addEventListener('dragover', (e) => {
+                e.preventDefault();
+            });
+
+            container.addEventListener('drop', (e) => {
+                e.preventDefault();
+                if (state.isRunning) return;
+                const data = e.dataTransfer.getData('text/plain');
+                if (data === 'NEW_RULE') {
+                    addRule();
+                }
+            });
+        }
+
+        function addRule() {
+            if (state.isRunning) return;
+            const maxRules = LEVELS[state.currentLevelIndex].maxRules;
+            if (state.rules.length >= maxRules) {
+                showToast(`Màn này giới hạn tối đa ${maxRules} khối lệnh!`);
+                return;
+            }
+
+            const consumers = state.nodes.filter(n => n.type === 'consumer');
+            const defaultTarget = consumers.length > 0 ? consumers[0].id : (state.edges[0]?.id || 'A');
+            const defaultEdge = state.edges.length > 0 ? state.edges[state.edges.length - 1].id : 'L1';
+
+            state.rules.push({
+                id: 'rule_' + Date.now(),
+                target: defaultTarget,
+                operator: '<',
+                threshold: 40,
+                action: 'OPEN',
+                edgeId: defaultEdge,
+                isTriggered: false
+            });
+
+            renderRules();
+        }
+
+        function removeRule(index) {
+            if (state.isRunning) return;
+            state.rules.splice(index, 1);
+            renderRules();
+        }
+
+        function updateRuleField(index, field, value) {
+            if (state.isRunning) return;
+            if (field === 'threshold') value = Number(value);
+            state.rules[index][field] = value;
+            renderRules();
+        }
+
+        function renderRules() {
+            const container = document.getElementById('rules-container');
+            const maxRules = LEVELS[state.currentLevelIndex].maxRules;
+            document.getElementById('rule-count').textContent = state.rules.length;
+            document.getElementById('rule-max').textContent = maxRules;
+
+            if (state.rules.length === 0) {
+                container.innerHTML = `
+                    <div class="border border-dashed border-slate-700 rounded-xl p-6 text-center text-slate-400 text-xs">
+                        Chưa có khối lệnh tự động nào.<br>
+                        Nhấn <strong class="text-cyan-400">+ Thêm</strong> hoặc kéo khối mẫu ở trên vào đây để lập trình.
+                    </div>
+                `;
+                return;
+            }
+
+            const targetOptions = [
+                ...state.nodes.filter(n => n.type === 'consumer').map(n => ({ id: n.id, label: `${n.label} (Pin)` })),
+                ...state.edges.map(e => ({ id: e.id, label: `Dây ${e.id} (${e.from}→${e.to})` }))
+            ];
+
+            const edgeOptions = state.edges.map(e => ({
+                id: e.id,
+                label: `Dây ${e.id} (${e.from}→${e.to})`
+            }));
+
+            const thresholds = [20, 30, 35, 40, 50, 60, 70, 80, 85, 90];
+
+            container.innerHTML = state.rules.map((rule, idx) => {
+                if (edgeOptions.length > 0 && !edgeOptions.some(e => e.id === rule.edgeId)) {
+                    rule.edgeId = edgeOptions[0].id;
+                }
+                if (targetOptions.length > 0 && !targetOptions.some(t => t.id === rule.target)) {
+                    rule.target = targetOptions[0].id;
+                }
+
+                const disabledAttr = state.isRunning ? 'disabled' : '';
+                const activeClass = (state.isRunning && rule.isTriggered) ? 'rule-active' : '';
+
+                return `
+                    <div draggable="${!state.isRunning}"
+                         ondragstart="handleRuleDragStart(event, ${idx})"
+                         ondragover="handleRuleDragOver(event, ${idx})"
+                         ondrop="handleRuleDrop(event, ${idx})"
+                         class="bg-[#11192c] border border-slate-700/90 rounded-xl p-2.5 shadow-md transition-all ${activeClass}">
+
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-1.5">
+                                <span class="cursor-grab text-slate-500 hover:text-slate-300 text-xs" title="Kéo để sắp xếp ưu tiên">⋮⋮</span>
+                                <span class="text-[11px] font-mono-tech font-bold px-1.5 py-0.5 rounded bg-slate-800 text-cyan-400">
+                                    LỆNH #${idx + 1}
+                                </span>
+                                ${state.isRunning && rule.isTriggered ? '<span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">● Đang kích hoạt</span>' : ''}
+                            </div>
+                            ${!state.isRunning ? `
+                                <button onclick="removeRule(${idx})" class="text-slate-500 hover:text-red-400 text-xs px-1" title="Xóa lệnh">✕</button>
+                            ` : ''}
+                        </div>
+
+                        <!-- Hàng điều kiện NẾU -->
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs mb-2">
+                            <span class="font-mono-tech font-bold text-amber-400 w-9">NẾU</span>
+                            <select ${disabledAttr} onchange="updateRuleField(${idx}, 'target', this.value)"
+                                class="flex-1 min-w-[105px] bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 focus:border-cyan-400 outline-none">
+                                ${targetOptions.map(opt => `<option value="${opt.id}" ${opt.id === rule.target ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                            </select>
+
+                            <select ${disabledAttr} onchange="updateRuleField(${idx}, 'operator', this.value)"
+                                class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech font-bold text-cyan-300 outline-none">
+                                <option value="<" ${rule.operator === '<' ? 'selected' : ''}>&lt;</option>
+                                <option value=">" ${rule.operator === '>' ? 'selected' : ''}>&gt;</option>
+                            </select>
+
+                            <select ${disabledAttr} onchange="updateRuleField(${idx}, 'threshold', this.value)"
+                                class="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 font-mono-tech text-amber-300 outline-none">
+                                ${thresholds.map(t => `<option value="${t}" ${t === rule.threshold ? 'selected' : ''}>${t}%</option>`).join('')}
+                            </select>
+                        </div>
+
+                        <!-- Hàng hành động THÌ -->
+                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                            <span class="font-mono-tech font-bold text-emerald-400 w-9">THÌ</span>
+                            <select ${disabledAttr} onchange="updateRuleField(${idx}, 'action', this.value)"
+                                class="bg-slate-900 border border-slate-700 rounded px-2 py-1 font-semibold outline-none ${rule.action === 'OPEN' ? 'text-emerald-400' : 'text-red-400'}">
+                                <option value="OPEN" ${rule.action === 'OPEN' ? 'selected' : ''}>MỞ VAN</option>
+                                <option value="CLOSE" ${rule.action === 'CLOSE' ? 'selected' : ''}>NGẮT DÂY</option>
+                            </select>
+
+                            <select ${disabledAttr} onchange="updateRuleField(${idx}, 'edgeId', this.value)"
+                                class="flex-1 min-w-[105px] bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 focus:border-cyan-400 outline-none">
+                                ${edgeOptions.map(opt => `<option value="${opt.id}" ${opt.id === rule.edgeId ? 'selected' : ''}>${opt.label}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleRuleDragStart(e, idx) {
+            state.draggedRuleIndex = idx;
+            e.dataTransfer.effectAllowed = 'move';
+        }
+        function handleRuleDragOver(e, idx) {
+            e.preventDefault();
+        }
+        function handleRuleDrop(e, targetIdx) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (state.draggedRuleIndex === null || state.draggedRuleIndex === targetIdx) return;
+            const movedItem = state.rules.splice(state.draggedRuleIndex, 1)[0];
+            state.rules.splice(targetIdx, 0, movedItem);
+            state.draggedRuleIndex = null;
+            renderRules();
+        }
+
+        /**
+         * ============================================================================
+         * TƯƠNG TÁC TRÊN CANVAS (NỐI DÂY, BẬT/TẮT VAN, XÓA DÂY)
+         * ============================================================================
+         */
+        function getMousePos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = evt.touches ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches ? evt.touches[0].clientY : evt.clientY;
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        function findNodeAt(x, y) {
+            const hitRadius = 26;
+            for (const node of state.nodes) {
+                const pos = gridToPixel(node.gx, node.gy);
+                const dist = Math.hypot(x - pos.x, y - pos.y);
+                if (dist <= hitRadius) return node;
+            }
+            return null;
+        }
+
+        function findEdgeAt(x, y) {
+            for (const edge of state.edges) {
+                const n1 = state.nodes.find(n => n.id === edge.from);
+                const n2 = state.nodes.find(n => n.id === edge.to);
+                if (!n1 || !n2) continue;
+                const p1 = gridToPixel(n1.gx, n1.gy);
+                const p2 = gridToPixel(n2.gx, n2.gy);
+
+                const dist = pointToSegmentDistance(x, y, p1.x, p1.y, p2.x, p2.y);
+                if (dist <= 14) return edge;
+            }
+            return null;
+        }
+
+        function pointToSegmentDistance(px, py, x1, y1, x2, y2) {
+            const l2 = (x2 - x1) ** 2 + (y2 - y1) ** 2;
+            if (l2 === 0) return Math.hypot(px - x1, py - y1);
+            let t = ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2;
+            t = Math.max(0, Math.min(1, t));
+            return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+        }
+
+        function setupCanvasEvents() {
+            canvas.addEventListener('mousedown', (e) => {
+                if (e.button !== 0 || state.isRunning) return;
+                const pos = getMousePos(e);
+                const clickedNode = findNodeAt(pos.x, pos.y);
+
+                if (clickedNode && clickedNode.type !== 'consumer') {
+                    state.dragWire = {
+                        fromNode: clickedNode,
+                        mouseX: pos.x,
+                        mouseY: pos.y
+                    };
+                    return;
+                }
+
+                const clickedEdge = findEdgeAt(pos.x, pos.y);
+                if (clickedEdge) {
+                    clickedEdge.isOpen = !clickedEdge.isOpen;
+                }
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                const pos = getMousePos(e);
+                state.hoveredNode = findNodeAt(pos.x, pos.y);
+                state.hoveredEdge = state.hoveredNode ? null : findEdgeAt(pos.x, pos.y);
+
+                if (state.dragWire) {
+                    state.dragWire.mouseX = pos.x;
+                    state.dragWire.mouseY = pos.y;
+                }
+            });
+
+            canvas.addEventListener('mouseup', (e) => {
+                if (!state.dragWire) return;
+                const pos = getMousePos(e);
+                const targetNode = findNodeAt(pos.x, pos.y);
+
+                if (targetNode && targetNode.id !== state.dragWire.fromNode.id) {
+                    createEdgeBetween(state.dragWire.fromNode, targetNode);
+                }
+                state.dragWire = null;
+            });
+
+            canvas.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                if (state.isRunning) return;
+                const pos = getMousePos(e);
+                const edge = findEdgeAt(pos.x, pos.y);
+                if (edge) {
+                    if (edge.locked) {
+                        showToast(`Dây ${edge.id} là tuyến trục chính, không thể xóa!`);
+                        return;
+                    }
+                    state.edges = state.edges.filter(item => item.id !== edge.id);
+                    renderRules();
+                }
+            });
+        }
+
+        function createEdgeBetween(fromNode, toNode) {
+            if (fromNode.type === 'consumer' || toNode.type === 'generator') {
+                showToast("Chiều dòng điện không hợp lệ!");
+                return;
+            }
+            const exists = state.edges.some(e =>
+                (e.from === fromNode.id && e.to === toNode.id) ||
+                (e.from === toNode.id && e.to === fromNode.id)
+            );
+            if (exists) {
+                showToast("Hai nút này đã được nối dây!");
+                return;
+            }
+
+            let num = 1;
+            while (state.edges.some(e => e.id === 'L' + num)) num++;
+            const newId = 'L' + num;
+
+            const lvl = LEVELS[state.currentLevelIndex];
+            state.edges.push({
+                id: newId,
+                from: fromNode.id,
+                to: toNode.id,
+                capacity: lvl.suggestedEdgeCapacity,
+                isOpen: true,
+                locked: false,
+                currentLoad: 0,
+                loadPercent: 0,
+                overloadTimer: 0,
+                isLeaking: false
+            });
+
+            renderRules();
+            showToast(`Đã nối đường dẫn ${newId} (${fromNode.id} → ${toNode.id})`);
+        }
+
+        function setupKeyboardShortcuts() {
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'Space' && document.activeElement.tagName !== 'SELECT') {
+                    e.preventDefault();
+                    if (!document.getElementById('result-modal').classList.contains('hidden')) {
+                        closeResultModal();
+                        return;
+                    }
+                    toggleSimulation();
+                }
+            });
+        }
+
+        /**
+         * ============================================================================
+         * VÒNG LẶP MÔ PHỎNG VẬT LÝ NĂNG LƯỢNG & LOGIC TỰ ĐỘNG HÓA
+         * ============================================================================
+         */
+        function gameLoop(timestamp) {
+            if (!lastFrameTime) lastFrameTime = timestamp;
+            const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+            lastFrameTime = timestamp;
+
+            if (state.isRunning) {
+                updateSimulation(dt);
+            }
+
+            renderCanvas(timestamp);
+            requestAnimationFrame(gameLoop);
+        }
+
+        function updateSimulation(dt) {
+            state.elapsedTime += dt;
+            state.timeLeft -= dt;
+            updateTimerUI();
+
+            updateDynamicHazards();
+            evaluateAutomationRules();
+            calculatePowerFlow(dt);
+            checkWinLoseConditions();
+        }
+
+        function updateDynamicHazards() {
+            const lvl = LEVELS[state.currentLevelIndex];
+            let currentHazard = null;
+
+            for (const h of lvl.hazards) {
+                if (state.elapsedTime >= h.time && state.elapsedTime <= h.time + h.duration) {
+                    currentHazard = h;
+                    break;
+                }
+            }
+
+            if (currentHazard) {
+                if (!state.activeHazard || state.activeHazard.time !== currentHazard.time) {
+                    state.activeHazard = currentHazard;
+                    showHazardBanner(currentHazard.message);
+                }
+
+                if (currentHazard.type === 'SURGE') {
+                    state.nodes.forEach(n => {
+                        if (n.type === 'generator') {
+                            n.output = Math.round(n.baseOutput * 1.55);
+                        }
+                    });
+                } else if (currentHazard.type === 'LEAK') {
+                    state.edges.forEach((e, idx) => {
+                        e.isLeaking = (idx % 2 === 0);
+                    });
+                }
+            } else if (state.activeHazard) {
+                state.activeHazard = null;
+                hideHazardBanner();
+                state.nodes.forEach(n => {
+                    if (n.type === 'generator') n.output = n.baseOutput;
+                });
+                state.edges.forEach(e => e.isLeaking = false);
+            }
+        }
+
+        function evaluateAutomationRules() {
+            let needUIRefresh = false;
+
+            state.rules.forEach(rule => {
+                let currentVal = 0;
+
+                const node = state.nodes.find(n => n.id === rule.target);
+                if (node && node.type === 'consumer') {
+                    currentVal = node.energy;
+                } else {
+                    const edge = state.edges.find(e => e.id === rule.target);
+                    if (edge) currentVal = edge.loadPercent;
+                }
+
+                let conditionMet = false;
+                if (rule.operator === '<') conditionMet = currentVal < rule.threshold;
+                if (rule.operator === '>') conditionMet = currentVal > rule.threshold;
+
+                if (rule.isTriggered !== conditionMet) {
+                    rule.isTriggered = conditionMet;
+                    needUIRefresh = true;
+                }
+
+                if (conditionMet) {
+                    const targetEdge = state.edges.find(e => e.id === rule.edgeId);
+                    if (targetEdge) {
+                        targetEdge.isOpen = (rule.action === 'OPEN');
+                    }
+                }
+            });
+
+            if (needUIRefresh) {
+                renderRules();
+            }
+        }
+
+        function calculatePowerFlow(dt) {
+            state.edges.forEach(e => {
+                e.currentLoad = 0;
+                e.loadPercent = 0;
+            });
+            state.nodes.forEach(n => {
+                n.incomingPower = 0;
+            });
+
+            state.nodes.filter(n => n.type === 'generator').forEach(gen => {
+                const outEdges = state.edges.filter(e => e.from === gen.id && e.isOpen);
+                if (outEdges.length === 0) return;
+
+                const share = gen.output / outEdges.length;
+                outEdges.forEach(edge => {
+                    edge.currentLoad += share;
+                    const destNode = state.nodes.find(n => n.id === edge.to);
+                    if (destNode) {
+                        const efficiency = edge.isLeaking ? 0.6 : 1.0;
+                        destNode.incomingPower += share * efficiency;
+                    }
+                });
+            });
+
+            state.nodes.filter(n => n.type === 'relay').forEach(relay => {
+                if (relay.incomingPower <= 0) return;
+                const outEdges = state.edges.filter(e => e.from === relay.id && e.isOpen);
+                if (outEdges.length === 0) return;
+
+                const share = relay.incomingPower / outEdges.length;
+                outEdges.forEach(edge => {
+                    edge.currentLoad += share;
+                    const destNode = state.nodes.find(n => n.id === edge.to);
+                    if (destNode) {
+                        const efficiency = edge.isLeaking ? 0.6 : 1.0;
+                        destNode.incomingPower += share * efficiency;
+                    }
+                });
+            });
+
+            state.edges.forEach(edge => {
+                if (!edge.isOpen) {
+                    edge.currentLoad = 0;
+                    edge.loadPercent = 0;
+                    edge.overloadTimer = Math.max(0, edge.overloadTimer - dt * 2);
+                    return;
+                }
+                const heatFactor = edge.isLeaking ? 1.25 : 1.0;
+                edge.loadPercent = ((edge.currentLoad * heatFactor) / edge.capacity) * 100;
+
+                if (edge.loadPercent > 100) {
+                    edge.overloadTimer += dt;
+                } else {
+                    edge.overloadTimer = Math.max(0, edge.overloadTimer - dt * 1.5);
+                }
+
+                if (edge.currentLoad > 0 && Math.random() < 0.45) {
+                    state.particles.push({
+                        edgeId: edge.id,
+                        progress: 0,
+                        speed: 0.6 + (edge.loadPercent / 100) * 0.8
+                    });
+                }
+            });
+
+            state.nodes.filter(n => n.type === 'consumer').forEach(consumer => {
+                const chargeRate = (consumer.incomingPower || 0) * 0.24;
+                const netChange = (chargeRate - consumer.drain) * dt;
+                consumer.energy = Math.max(0, Math.min(100, consumer.energy + netChange));
+            });
+
+            state.particles.forEach(p => {
+                p.progress += p.speed * dt;
+            });
+            state.particles = state.particles.filter(p => p.progress < 1);
+        }
+
+        function checkWinLoseConditions() {
+            for (const edge of state.edges) {
+                if (edge.overloadTimer >= 1.5) {
+                    state.failedTargetId = edge.id;
+                    endGame(false, `Dây dẫn ${edge.id} (${edge.from} → ${edge.to}) bị CHÁY MẠCH do quá tải ${Math.round(edge.loadPercent)}%! Hãy thêm lệnh ngắt dây khi tải > 85%.`);
+                    return;
+                }
+            }
+
+            for (const node of state.nodes) {
+                if (node.type === 'consumer' && node.energy <= 0) {
+                    state.failedTargetId = node.id;
+                    endGame(false, `${node.label} đã SẬP NGUỒN (0% năng lượng)! Hãy mở đường cấp điện sớm hơn hoặc bổ sung nguồn cấp.`);
+                    return;
+                }
+            }
+
+            if (state.timeLeft <= 0) {
+                state.timeLeft = 0;
+                updateTimerUI();
+                state.completedLevels.add(state.currentLevelIndex);
+                renderLevelSelector();
+                endGame(true, `Tuyệt vời! Bạn đã duy trì ổn định toàn bộ mạng lưới điện trong ${LEVELS[state.currentLevelIndex].duration} giây.`);
+            }
+        }
+
+        function endGame(isWin, message) {
+            state.isRunning = false;
+            updatePhaseUI();
+            hideHazardBanner();
+
+            const modal = document.getElementById('result-modal');
+            const card = document.getElementById('result-card');
+            const icon = document.getElementById('result-icon');
+            const title = document.getElementById('result-title');
+            const msg = document.getElementById('result-message');
+            const nextBtn = document.getElementById('btn-next-level');
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (isWin) {
+                card.className = "bg-[#0e1526] border-2 border-emerald-400 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center glow-green";
+                icon.className = "w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center bg-emerald-500/20 text-emerald-400 border border-emerald-400";
+                icon.innerHTML = `<svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>`;
+                title.textContent = "NHIỆM VỤ HOÀN THÀNH!";
+                title.className = "text-2xl font-bold uppercase tracking-wide text-emerald-400 mb-2";
+                nextBtn.classList.remove('hidden');
+                nextBtn.textContent = state.currentLevelIndex < LEVELS.length - 1 ? "Màn Tiếp Theo →" : "Chơi Lại Từ Đầu";
+            } else {
+                card.className = "bg-[#0e1526] border-2 border-red-500 rounded-2xl max-w-md w-full p-6 shadow-2xl text-center glow-red";
+                icon.className = "w-16 h-16 rounded-full mx-auto mb-4 flex items-center justify-center bg-red-500/20 text-red-400 border border-red-500";
+                icon.innerHTML = `<svg class="w-9 h-9" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>`;
+                title.textContent = "SỰ CỐ MẠNG LƯỚI!";
+                title.className = "text-2xl font-bold uppercase tracking-wide text-red-400 mb-2";
+                nextBtn.classList.add('hidden');
+            }
+
+            msg.textContent = message;
+        }
+
+        function closeResultModal() {
+            const modal = document.getElementById('result-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function toggleHelpModal(show) {
+            const modal = document.getElementById('help-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            } else {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function showHazardBanner(text) {
+            const banner = document.getElementById('hazard-banner');
+            document.getElementById('hazard-text').textContent = text;
+            banner.classList.remove('hidden');
+        }
+
+        function hideHazardBanner() {
+            document.getElementById('hazard-banner').classList.add('hidden');
+        }
+
+        function showToast(msg) {
+            const existing = document.getElementById('toast-msg');
+            if (existing) existing.remove();
+
+            const toast = document.createElement('div');
+            toast.id = 'toast-msg';
+            toast.className = "fixed bottom-14 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-cyan-500/60 text-cyan-300 px-4 py-2 rounded-lg text-xs font-semibold shadow-xl z-40 transition-opacity";
+            toast.textContent = msg;
+            document.body.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 2200);
+        }
+
+        /**
+         * ============================================================================
+         * VẼ ĐỒ HỌA VECTOR 2D TRÊN CANVAS (TECHNICAL BLUEPRINT)
+         * ============================================================================
+         */
+        function renderCanvas() {
+            const rect = canvas.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            drawBlueprintGrid(rect.width, rect.height);
+            state.edges.forEach(edge => drawConduit(edge));
+
+            if (state.dragWire) {
+                const start = gridToPixel(state.dragWire.fromNode.gx, state.dragWire.fromNode.gy);
+                ctx.save();
+                ctx.beginPath();
+                ctx.moveTo(start.x, start.y);
+                ctx.lineTo(state.dragWire.mouseX, state.dragWire.mouseY);
+                ctx.strokeStyle = '#00f0ff';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([8, 6]);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            drawParticles();
+            state.nodes.forEach(node => drawNode(node));
+        }
+
+        function drawBlueprintGrid(width, height) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(30, 41, 59, 0.35)';
+            ctx.lineWidth = 1;
+            const step = cellSize / 2;
+
+            for (let x = offsetX % step; x < width; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, height);
+                ctx.stroke();
+            }
+            for (let y = offsetY % step; y < height; y += step) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(width, y);
+                ctx.stroke();
+            }
+
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            for (let gx = 0; gx < GRID_COLS; gx++) {
+                for (let gy = 0; gy < GRID_ROWS; gy++) {
+                    const p = gridToPixel(gx, gy);
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.restore();
+        }
+
+        function drawConduit(edge) {
+            const n1 = state.nodes.find(n => n.id === edge.from);
+            const n2 = state.nodes.find(n => n.id === edge.to);
+            if (!n1 || !n2) return;
+
+            const p1 = gridToPixel(n1.gx, n1.gy);
+            const p2 = gridToPixel(n2.gx, n2.gy);
+            const isFailed = state.failedTargetId === edge.id;
+            const isHovered = state.hoveredEdge && state.hoveredEdge.id === edge.id;
+
+            ctx.save();
+
+            if (isFailed || edge.loadPercent > 85) {
+                ctx.beginPath();
+                ctx.moveTo(p1.x, p1.y);
+                ctx.lineTo(p2.x, p2.y);
+                ctx.strokeStyle = isFailed ? 'rgba(239, 68, 68, 0.6)' : 'rgba(245, 158, 11, 0.35)';
+                ctx.lineWidth = 12;
+                ctx.stroke();
+            }
+
+            ctx.beginPath();
+            ctx.moveTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+
+            if (!edge.isOpen) {
+                ctx.strokeStyle = isHovered ? '#64748b' : '#334155';
+                ctx.lineWidth = 3;
+                ctx.setLineDash([6, 6]);
+            } else {
+                if (edge.loadPercent > 100 || isFailed) {
+                    ctx.strokeStyle = '#ef4444';
+                } else if (edge.loadPercent > 80) {
+                    ctx.strokeStyle = '#f59e0b';
+                } else {
+                    ctx.strokeStyle = isHovered ? '#38bdf8' : '#00f0ff';
+                }
+                ctx.lineWidth = isHovered ? 5 : 4;
+            }
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            const midX = (p1.x + p2.x) / 2;
+            const midY = (p1.y + p2.y) / 2;
+
+            ctx.beginPath();
+            ctx.arc(midX, midY, 13, 0, Math.PI * 2);
+            ctx.fillStyle = edge.isOpen ? '#064e3b' : '#1e293b';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = edge.isOpen ? '#10b981' : '#64748b';
+            ctx.stroke();
+
+            ctx.fillStyle = edge.isOpen ? '#34d399' : '#94a3b8';
+            ctx.font = 'bold 10px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(edge.isOpen ? 'ON' : 'OFF', midX, midY);
+
+            const loadVal = Math.round(edge.currentLoad);
+            const labelText = `${edge.id}: ${loadVal}/${edge.capacity}MW`;
+            ctx.font = '600 11px "JetBrains Mono", monospace';
+            const textW = ctx.measureText(labelText).width + 10;
+
+            ctx.fillStyle = 'rgba(11, 16, 29, 0.88)';
+            ctx.strokeStyle = edge.loadPercent > 85 ? '#f59e0b' : '#1e293b';
+            ctx.lineWidth = 1;
+            roundRect(ctx, midX - textW / 2, midY - 29, textW, 17, 4);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = edge.loadPercent > 100 ? '#f87171' : (edge.loadPercent > 80 ? '#fbbf24' : '#cbd5e1');
+            ctx.fillText(labelText, midX, midY - 20.5);
+
+            if (edge.isLeaking && edge.isOpen) {
+                ctx.fillStyle = '#f59e0b';
+                ctx.font = 'bold 11px "Chakra Petch", sans-serif';
+                ctx.fillText('⚠ RÒ RỈ -40%', midX, midY + 23);
+            }
+
+            ctx.restore();
+        }
+
+        function drawParticles() {
+            ctx.save();
+            state.particles.forEach(p => {
+                const edge = state.edges.find(e => e.id === p.edgeId);
+                if (!edge || !edge.isOpen) return;
+                const n1 = state.nodes.find(n => n.id === edge.from);
+                const n2 = state.nodes.find(n => n.id === edge.to);
+                if (!n1 || !n2) return;
+
+                const p1 = gridToPixel(n1.gx, n1.gy);
+                const p2 = gridToPixel(n2.gx, n2.gy);
+                const x = p1.x + (p2.x - p1.x) * p.progress;
+                const y = p1.y + (p2.y - p1.y) * p.progress;
+
+                ctx.beginPath();
+                ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = edge.loadPercent > 85 ? '#fbbf24' : '#ffffff';
+                ctx.shadowColor = edge.loadPercent > 85 ? '#f59e0b' : '#00f0ff';
+                ctx.shadowBlur = 8;
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        function drawNode(node) {
+            const pos = gridToPixel(node.gx, node.gy);
+            const isFailed = state.failedTargetId === node.id;
+            const isHovered = state.hoveredNode && state.hoveredNode.id === node.id;
+
+            ctx.save();
+
+            if (isFailed || isHovered) {
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 31, 0, Math.PI * 2);
+                ctx.fillStyle = isFailed ? 'rgba(239, 68, 68, 0.35)' : 'rgba(0, 240, 255, 0.18)';
+                ctx.fill();
+            }
+
+            if (node.type === 'generator') {
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, 23, 0, Math.PI * 2);
+                ctx.fillStyle = '#083344';
+                ctx.fill();
+                ctx.lineWidth = 3;
+                ctx.strokeStyle = '#00f0ff';
+                ctx.stroke();
+
+                ctx.fillStyle = '#22d3ee';
+                ctx.font = 'bold 14px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚡' + node.id, pos.x, pos.y);
+
+                drawNodeBadge(pos.x, pos.y + 34, `${node.label} (${node.output}MW)`, '#22d3ee');
+
+            } else if (node.type === 'relay') {
+                const size = 34;
+                roundRect(ctx, pos.x - size / 2, pos.y - size / 2, size, size, 8);
+                ctx.fillStyle = '#1e1b4b';
+                ctx.fill();
+                ctx.lineWidth = 2.5;
+                ctx.strokeStyle = '#818cf8';
+                ctx.stroke();
+
+                ctx.fillStyle = '#c7d2fe';
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(node.id, pos.x, pos.y);
+
+                drawNodeBadge(pos.x, pos.y + 28, node.label, '#a5b4fc');
+
+            } else if (node.type === 'consumer') {
+                const radius = 24;
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#0f172a';
+                ctx.fill();
+
+                const pct = node.energy / 100;
+                const color = node.energy <= 25 ? '#ef4444' : (node.energy <= 50 ? '#f59e0b' : '#10b981');
+
+                ctx.beginPath();
+                ctx.arc(pos.x, pos.y, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+                ctx.lineWidth = 4.5;
+                ctx.strokeStyle = color;
+                ctx.stroke();
+
+                ctx.fillStyle = color;
+                ctx.font = 'bold 12px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`${Math.round(node.energy)}%`, pos.x, pos.y);
+
+                drawNodeBadge(pos.x, pos.y + 35, `${node.label} (-${node.drain}%/s)`, color);
+            }
+
+            ctx.restore();
+        }
+
+        function drawNodeBadge(x, y, text, textColor) {
+            ctx.font = '600 11px "Chakra Petch", sans-serif';
+            const w = ctx.measureText(text).width + 12;
+            ctx.fillStyle = 'rgba(7, 11, 20, 0.88)';
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.8)';
+            ctx.lineWidth = 1;
+            roundRect(ctx, x - w / 2, y - 9, w, 18, 5);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = textColor;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, x, y + 0.5);
+        }
+
+        function roundRect(ctx, x, y, width, height, radius) {
+            ctx.beginPath();
+            ctx.moveTo(x + radius, y);
+            ctx.lineTo(x + width - radius, y);
+            ctx.quadraticCurveTo(x + width, y, x + width, y + radius);
+            ctx.lineTo(x + width, y + height - radius);
+            ctx.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+            ctx.lineTo(x + radius, y + height);
+            ctx.quadraticCurveTo(x, y + height, x, y + height - radius);
+            ctx.lineTo(x, y + radius);
+            ctx.quadraticCurveTo(x, y, x + radius, y);
+            ctx.closePath();
+        }
+    </script>
+</body>
+</html>
